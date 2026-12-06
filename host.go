@@ -27,15 +27,15 @@ import (
 type Host struct {
 	agent          *zongzi.Agent
 	cfg            Config
-	ctrlComponent  internal.ControllerComponent
-	ctrlCluster    internal.ControllerCluster
-	ctrlService    internal.ControllerService
 	ctrlBridge     internal.ControllerBridge
+	ctrlCluster    internal.ControllerCluster
+	ctrlComponent  internal.ControllerComponent
+	ctrlService    internal.ControllerService
 	ctx            context.Context
 	extGlobal      wazero_global.HostModule
 	logger         Logger
-	runtimeControl internal.RuntimeControl
 	runtimeBridge  internal.RuntimeBridge
+	runtimeControl internal.RuntimeControl
 	runtimeService internal.RuntimeService
 	runtimeStorage internal.RuntimeStorage
 	serverControl  *serverControl
@@ -55,25 +55,27 @@ func New(ctx context.Context, cfg Config, opts ...HostOption) *Host {
 	}
 	var (
 		apiAddr        = fmt.Sprintf(`%s:%d`, cfg.HostName, cfg.PortApi)
-		logger         = getLogger(cfg)
+		extCluster     = wazero_cluster.New(agent)
 		extGlobal      = wazero_global.New()
 		extShardClient = wazero_shard_client.New(agent)
+		logger         = getLogger(cfg)
 
 		runtimeControl = internal.NewRuntimeControl(ctx, agent, []internal.Extension{
 			extGlobal,
 			extShardClient,
 		}...)
 		runtimeBridge = internal.NewRuntimeBridge(ctx, agent, []internal.Extension{
+			extCluster,
 			extGlobal,
 			extShardClient,
 			wazero_atomic.New(),
 			wazero_cron.New(),
 		}...)
 		runtimeService = internal.NewRuntimeService(ctx, []internal.Extension{
+			extCluster,
 			extGlobal,
 			extShardClient,
 			wazero_buffer.New(),
-			wazero_cluster.New(agent),
 			wazero_grpc_server.New(),
 			wazero_http_server.New(),
 		}...)
@@ -85,9 +87,9 @@ func New(ctx context.Context, cfg Config, opts ...HostOption) *Host {
 			wazero_small_cache.New(),
 		}...)
 
-		ctrlComponent = internal.NewControllerComponent(logger, agent, runtimeControl)
-		ctrlCluster   = internal.NewControllerCluster(logger, agent)
 		ctrlBridge    = internal.NewControllerBridge(logger, agent, runtimeBridge)
+		ctrlCluster   = internal.NewControllerCluster(logger, agent)
+		ctrlComponent = internal.NewControllerComponent(logger, agent, runtimeControl)
 		ctrlService   = internal.NewControllerService(logger, agent, runtimeService)
 	)
 	agent.StateMachineRegister(internal.StateMachineUri,
